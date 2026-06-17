@@ -251,15 +251,6 @@ class MCTS:
             # Backpropagation value predictions
             values = [0.0 if dones[i] else values[i] for i in range(roots.root_num)]
 
-            debug = False  # Set to True for MCTS tree plotting (before and after backprop)
-            if debug:
-                from core.util import plot_tree
-                plot_tree(roots.roots[0], leaf_nodes[0], float(round(values[0], 4)), min_max_stats[0])
-                breakpoint()
             roots.backpropagate(leaf_nodes, windows, values, priors, dones, infos, min_max_stats)
-            if debug:
-                from core.util import plot_tree
-                plot_tree(roots.roots[0], leaf_nodes[0], values[0], min_max_stats[0])
-                breakpoint()
 
         return roots.get_distributions(), roots.get_values()

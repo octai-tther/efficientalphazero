@@ -66,15 +66,10 @@ class MCTSWorker:
                 # Take maximum visited child as action
                 # We do it like this as to randomize action selection for case where visit counts are equal
                 action = np.random.choice(np.argwhere(mcts_policy == np.max(mcts_policy)).flatten())
-                #action = np.random.choice(range(self.env_action_space.n), p=mcts_policy)  # We could also sample instead of maxing
                 actions.append(action)
 
                 obs, reward, done, info = self.envs[env_index].step(action)  # Apply action
 
-                # Priority by value error
-                # priority = nn.L1Loss(reduction='none')(torch.Tensor([values[env_index]]), torch.Tensor([root_values[env_index]])).item()
-                # priority += 1e-5
-                # TODO: obs vs mcts_window obs
                 transition_buffers[env_index].add_one(  # Add experience to data storage
                     mcts_windows[env_index].latest_obs(),  # The observation the action is based upon (vs. `obs`, which is the observation the action generated)
                     reward,
@@ -92,11 +87,6 @@ class MCTSWorker:
                     finished[env_index] = True
                     if not self.config.root_value_targets:  # Overwrite root values calculated during MCTS search with actual trajectory state returns
                         transition_buffers[env_index].augment_value_targets(max if self.config.max_reward_return else sum)
-
-                    # Priority by "goodness"
-                    # accu = max if self.config.max_reward_return else sum
-                    # priorities = [accu(transition_buffers[env_index].rewards)] * transition_buffers[env_index].size()
-                    # transition_buffers[env_index].priorities = priorities
 
             roots.apply_actions(actions)  # Move the tree roots to the new nodes of actions taken
 
