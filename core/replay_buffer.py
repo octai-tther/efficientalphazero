@@ -1,4 +1,3 @@
-import qiskit
 from copy import copy
 from dataclasses import dataclass, fields, field
 from statistics import mean, median

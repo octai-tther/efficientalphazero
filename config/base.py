@@ -1,6 +1,6 @@
 import torch
 from copy import deepcopy
-import gym
+import gymnasium as gym
 
 from core.util import DiscreteSupport
 
