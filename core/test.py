@@ -1,11 +1,11 @@
 from statistics import mean, median
 import os
 
-from ray.util.client import ray
+import ray
 import yaml
 
-from core.storage import SharedStorage, add_logs
-from core.workers import RolloutWorker, TestWorker
+from core.storage import add_logs
+from core.workers import TestWorker
 
 
 def test(args, config, model, log_dir):
