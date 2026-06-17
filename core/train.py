@@ -1,14 +1,13 @@
 import os
 
 import time
-from statistics import mean, median
+from statistics import mean
 
 import torch
 import ray
 
 from config.base import BaseConfig
-from core.pretrain import create_filled_demonstration_buffer
-from core.workers import RolloutWorker, TestWorker, DemonstrationWorker
+from core.workers import RolloutWorker
 from core.replay_buffer import ReplayBuffer, TransitionBuffer
 from core.storage import SharedStorage
 
@@ -17,13 +16,11 @@ def train(args, config: BaseConfig, model, summary_writer, log_dir):
     print("Starting training...")
     ray.init()
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, betas=(0.9, 0.999), weight_decay=config.weight_decay)
-    scaler = torch.cuda.amp.GradScaler(enabled=args.amp)
+    amp_device = args.device_trainer.split(':')[0]          # 'cuda' or 'cpu'
+    use_amp = args.amp and amp_device == 'cuda'             # bf16 AMP only meaningful on cuda
+    scaler = torch.amp.GradScaler(amp_device, enabled=use_amp)
     scheduler = torch.optim.lr_scheduler.LinearLR(optimizer, 1.0, 0.1,
                                                   total_iters=config.training_steps * config.num_sgd_iter)
-
-    demonstration_buffer = None
-    # if config.demo_buffer_size > 0:  # Uncomment for AlphaTensor like training
-    #    demonstration_buffer = create_filled_demonstration_buffer(args, config)
 
     model.train()
 
@@ -64,12 +61,7 @@ def train(args, config: BaseConfig, model, summary_writer, log_dir):
         print("Updating weights...")
         for i in range(config.num_sgd_iter):
             print(f"SGD step {i}...")
-            # if demonstration_buffer is None:  # Uncomment for AlphaTensor-like training
             train_batch, _ = ray.get(replay_buffer.sample.remote(config.batch_size, config.frame_stack))
-            # else:
-            #    train_batch, _ = ray.get(replay_buffer.sample.remote(int(config.batch_size * 0.7), config.frame_stack))
-            #    demo_batch, _ = ray.get(demonstration_buffer.sample.remote(int(config.batch_size * 0.3), config.frame_stack))
-            #    train_batch.fuse_inplace(demo_batch)
 
             total_loss, policy_loss, value_loss = model.update_weights(train_batch, optimizer, scaler, scheduler)
             total_losses.append(total_loss.item())

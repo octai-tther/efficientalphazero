@@ -2,8 +2,8 @@ from copy import deepcopy
 from typing import Optional
 import numpy as np
 import torch.nn as nn
-import gym
-from gym.spaces import Discrete
+import gymnasium as gym
+from gymnasium.spaces import Discrete
 
 from config.base import BaseConfig
 from core.model import StandardModel
@@ -17,19 +17,22 @@ class CartpoleWithTime(gym.Env):
         self.action_space = Discrete(2)
         s = self.env.observation_space
         self.observation_space = gym.spaces.Box(
-            low=np.array(s.low.tolist() + [0.0], dtype=float),
-            high=np.array(s.high.tolist() + [1.0], dtype=float),
-            shape=(s.shape[0] + 1,)
+            low=np.array(s.low.tolist() + [0.0], dtype=np.float32),
+            high=np.array(s.high.tolist() + [1.0], dtype=np.float32),
+            shape=(s.shape[0] + 1,),
+            dtype=np.float32,
         )
 
         self.time_step = 0
         self.past_actions = []
 
-    def reset(self, **kwargs):
+    def reset(self, seed=None, **kwargs):
         self.past_actions = []
         self.time_step = 0
 
-        obs = self.env.reset()
+        # gymnasium reset() returns (obs, info); keep info internal so this
+        # wrapper's external contract stays "bare obs" (core/workers.py:41).
+        obs, _info = self.env.reset(seed=seed, **kwargs)
 
         obs_ = np.zeros((self.observation_space.shape[0],), dtype=np.float32)
         obs_[:obs.shape[0]] = obs
@@ -38,25 +41,31 @@ class CartpoleWithTime(gym.Env):
         return obs_
 
     def step(self, action):
-        obs, rew, terminated, info = self.env.step(action)
+        # gymnasium step() returns the 5-tuple; collapse to a single `done` so
+        # this wrapper keeps exposing the legacy 4-tuple core/ expects.
+        obs, rew, terminated, truncated, info = self.env.step(action)
+        done = bool(terminated or truncated)
         self.time_step += 1
 
         obs_ = np.zeros((self.observation_space.shape[0],), dtype=np.float32)
         obs_[:obs.shape[0]] = obs
         obs_[-1] = self.time_step / 500
 
-        score = 0.0 if terminated else rew
+        # Faithful to the legacy gym-0.21 behavior, where the 500-step limit
+        # also set `done` (see bug-hunt note on truncation-as-failure).
+        score = 0.0 if done else rew
 
         self.past_actions.append(action)
         return (
             obs_,
             score,
-            terminated,
+            done,
             info,
         )
 
-    def render(self, mode="human"):
-        self.env.render(mode=mode)
+    def render(self):
+        # gymnasium sets render_mode at make() time, not per-call.
+        return self.env.render()
 
     def set_state(self, state):
         self.env = deepcopy(state[0])
