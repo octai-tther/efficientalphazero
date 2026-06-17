@@ -37,6 +37,16 @@ if __name__ == '__main__':
         config_args.append(arg)
     args = parser.parse_args()
 
+    # CPU fallback: the defaults request 'cuda', but fall back gracefully on a
+    # machine without a GPU (and disable AMP, which is bf16/cuda-oriented here).
+    if not torch.cuda.is_available():
+        for dev_attr in ('device_workers', 'device_trainer'):
+            if getattr(args, dev_attr) == 'cuda':
+                setattr(args, dev_attr, 'cpu')
+        if args.amp:
+            print('CUDA unavailable: disabling AMP.')
+            args.amp = False
+
     if args.env.lower() == 'cartpole':
         from config.cartpole import Config
     else:
@@ -57,7 +67,7 @@ if __name__ == '__main__':
 
     model = config.create_model(args.device_trainer, args.amp)  # Create (and load) model
     if args.model_path is not None:
-        model.load_state_dict(torch.load(args.model_path))
+        model.load_state_dict(torch.load(args.model_path, weights_only=False))
 
     opr_lst = args.opr.split(',')
     for opr in opr_lst:
