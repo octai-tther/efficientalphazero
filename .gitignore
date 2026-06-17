@@ -1,3 +1,4 @@
 /.idea
 /.vscode
 results*
+__pycache__/

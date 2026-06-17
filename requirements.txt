@@ -1,8 +1,8 @@
-numpy==1.23.5
-gym==0.21
-torch
-scipy
-tensorboard
-ray[default]
-charset-normalizer==2.1.0
-graphviz
+numpy==2.4.6
+scipy==1.17.1            # core/replay_buffer.py: entropy()
+gymnasium==1.2.2
+torch==2.12.0
+ray[default]==2.55.1
+tensorboard==2.20.0      # main.py: SummaryWriter
+PyYAML==6.0.3            # core/test.py: result.yml
+graphviz==0.21           # core/util.py: plot_tree (optional, debug only)
