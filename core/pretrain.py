@@ -37,8 +37,10 @@ def pretrain(args, config: BaseConfig, model, summary_writer, log_dir):
     print("Starting pre-training...")
     ray.init()
     optimizer = torch.optim.AdamW(model.parameters(), lr=config.lr, betas=(0.9, 0.999), weight_decay=config.weight_decay)
-    scaler = torch.cuda.amp.GradScaler(enabled=args.amp)
-    scheduler = torch.optim.lr_scheduler.LinearLR(optimizer, 1.0, 0.1, total_iters=config.pretrain_steps * config.num_sgd_iter, verbose=True)
+    amp_device = args.device_trainer.split(':')[0]          # 'cuda' or 'cpu'
+    use_amp = args.amp and amp_device == 'cuda'             # bf16 AMP only meaningful on cuda
+    scaler = torch.amp.GradScaler(amp_device, enabled=use_amp)
+    scheduler = torch.optim.lr_scheduler.LinearLR(optimizer, 1.0, 0.1, total_iters=config.pretrain_steps * config.num_sgd_iter)
 
     model.train()
 

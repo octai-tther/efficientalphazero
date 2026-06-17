@@ -42,7 +42,7 @@ class StandardModel(BaseModel):
         self.critic = None
 
     def forward(self, x):
-        with torch.autocast(device_type=self.device, dtype=torch.bfloat16, enabled=self.amp):
+        with torch.autocast(device_type=self.device.split(':')[0], dtype=torch.bfloat16, enabled=self.amp):
             feat = self.shared(x)
             p = self.actor(feat)
             v = self.critic(feat)
@@ -80,14 +80,6 @@ class StandardModel(BaseModel):
         policy_loss = -(torch.log_softmax(policy_logits, dim=1) * train_batch.mcts_policies).mean()
         value_loss = -(torch.log_softmax(value_logits, dim=1) * value_targets_phi).mean()
 
-        # Update prios
-        """
-        values_pred = self.config.phi_inverse_transform(value_logits)
-        with torch.no_grad():
-            new_priorities = nn.L1Loss(reduction='none')(values_pred, value_targets).cpu().numpy().flatten()
-        new_priorities += 1e-5
-        replay_buffer.update_priorities.remote(batch_indices, new_priorities)
-        """
         parameters = self.parameters()
 
         total_loss = (policy_loss + value_loss) / 2
