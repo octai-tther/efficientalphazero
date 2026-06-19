@@ -30,16 +30,20 @@ def test_phi_transform_is_distribution_and_onehot_for_integers():
     assert torch.allclose(phi.max(), torch.tensor(1.0), atol=1e-6)
 
 
-def test_phi_inverse_is_left_inverse_within_range():
-    # Per-value (batch of 1). NOTE: phi_transform has a known row-misalignment
-    # bug on MIXED batches where some elements are integers (p_high == 0) and
-    # others are not — see the bug-hunt report. Testing per-value here checks
-    # the intended round-trip without tripping that latent bug.
+def test_phi_inverse_is_left_inverse_on_mixed_batch():
+    # Mixed batch: integers (p_high == 0) interleaved with non-integers
+    # = the case that exposed the old scatter row-misalignment (B1).
     cfg = _cfg()
-    for val in [0.0, 3.7, 11.2, 22.0]:
-        x = torch.tensor([val])
-        recovered = cfg.phi_inverse_transform(cfg.phi_transform(x.clone()))
-        assert torch.allclose(recovered, x, atol=1e-4), (val, recovered)
+    x = torch.tensor([0.0, 3.7, 11.2, 22.0])
+    recovered = cfg.phi_inverse_transform(cfg.phi_transform(x.clone()))
+    assert torch.allclose(recovered, x, atol=1e-4), recovered
+
+
+def test_phi_transform_rows_sum_to_one():
+    # The misalignment bug also broke normalization (a row could sum to 1.7).
+    cfg = _cfg()
+    phi = cfg.phi_transform(torch.tensor([0.0, 3.7, 11.2, 22.0]))
+    assert torch.allclose(phi.sum(dim=1), torch.ones(4), atol=1e-6)
 
 
 def test_phi_transform_clamps_out_of_range():

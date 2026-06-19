@@ -118,10 +118,16 @@ class BaseConfig:
         p_low = 1 - p_high
 
         target = torch.zeros(x.shape[0], self.value_support.size).to(x.device)
-        x_low_idx = (x_low - self.value_support.min) / delta
-        x_high_idx = (x_high - self.value_support.min) / delta
-        target.scatter_(1, x_low_idx.long()[p_low != 0].reshape(-1, 1), p_low[p_low != 0].reshape(-1, 1))
-        target.scatter_(1, x_high_idx.long()[p_high != 0].reshape(-1, 1), p_high[p_high != 0].reshape(-1, 1))
+        x_low_idx = ((x_low - self.value_support.min) / delta).long().squeeze(1)
+        x_high_idx = ((x_high - self.value_support.min) / delta).long().squeeze(1)
+        # Index each row explicitly. The previous boolean-masked scatter_ dropped
+        # rows where the probability was 0 (integer-valued x => p_high == 0) and
+        # wrote the survivors to rows 0..M-1, misaligning them across the batch.
+        # Assign the low bin, then ADD the high bin so the integer case
+        # (x_low_idx == x_high_idx) still sums to 1.0 in a single bin.
+        rows = torch.arange(x.shape[0], device=x.device)
+        target[rows, x_low_idx] = p_low.squeeze(1)
+        target[rows, x_high_idx] += p_high.squeeze(1)
         return target
 
     def phi_inverse_transform(self, x: torch.Tensor) -> torch.Tensor:
