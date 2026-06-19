@@ -62,6 +62,25 @@ def test_truncation_is_not_penalized():
     assert done is False and score == 1.0
 
 
+def test_env_seed_makes_episode_stream_reproducible():
+    # B3: env_seed (via env_creator) seeds the inner env, so two same-seeded
+    # envs produce the same episode stream (first reset and the next).
+    from config.cartpole import Config
+
+    cfg = Config(env_seed=123)
+    e1, e2 = cfg.env_creator(), cfg.env_creator()
+    np.testing.assert_allclose(e1.reset(), e2.reset())
+    np.testing.assert_allclose(e1.reset(), e2.reset())
+
+
+def test_different_env_seed_differs():
+    from config.cartpole import Config
+
+    a = Config(env_seed=1).env_creator().reset()
+    b = Config(env_seed=2).env_creator().reset()
+    assert not np.allclose(a, b)
+
+
 def test_get_set_state_round_trip_is_deterministic():
     env = CartpoleWithTime()
     env.reset(seed=0)

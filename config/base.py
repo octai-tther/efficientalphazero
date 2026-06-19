@@ -90,7 +90,7 @@ class BaseConfig:
             self._action_shape = probe_env.action_space.n
         return self._action_shape
 
-    def env_creator(self):
+    def env_creator(self, seed=None):
         raise NotImplementedError
 
     def demonstrator_env_creator(self):

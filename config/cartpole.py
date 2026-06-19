@@ -25,8 +25,18 @@ class CartpoleWithTime(gym.Env):
     See BUG_HUNT.md "Tech debt / planned refactors" (T1).
     """
 
-    def __init__(self, config=None):
+    def __init__(self, config=None, seed=None):
         self.env = gym.make("CartPole-v1")
+
+        # Seed the inner env once (on the first reset) so runs are reproducible;
+        # later resets advance the seeded stream so episodes still differ. An
+        # explicit `seed` (distinct per worker/env) overrides config.env_seed;
+        # default None is unseeded. See env_creator / MCTSWorker for the
+        # base + worker_rank*num_envs + env_index derivation under Ray.
+        if seed is not None:
+            self._seed = seed
+        else:
+            self._seed = config.env_seed if config is not None else None
 
         self.action_space = Discrete(2)
         s = self.env.observation_space
@@ -43,6 +53,12 @@ class CartpoleWithTime(gym.Env):
     def reset(self, seed=None, **kwargs):
         self.past_actions = []
         self.time_step = 0
+
+        # Apply the configured seed on the first reset (unless the caller passed
+        # one), then clear it so later resets continue the seeded RNG stream.
+        if seed is None:
+            seed = self._seed
+            self._seed = None
 
         # gymnasium reset() returns (obs, info); keep info internal so this
         # wrapper's external contract stays "bare obs" (core/workers.py:41).
@@ -182,6 +198,6 @@ class Config(BaseConfig):
         model.to(device)
         return model
 
-    def env_creator(self):
-        return CartpoleWithTime()
+    def env_creator(self, seed=None):
+        return CartpoleWithTime(self, seed=seed)
 

@@ -31,8 +31,8 @@ def train(args, config: BaseConfig, model, summary_writer, log_dir):
     rollout_workers = [
         RolloutWorker.options(
             num_cpus=args.num_cpus_per_worker,
-            num_gpus=args.num_gpus_per_worker).remote(config, args.device_workers, args.amp, replay_buffer, storage)
-        for _ in range(args.num_rollout_workers)
+            num_gpus=args.num_gpus_per_worker).remote(config, args.device_workers, args.amp, replay_buffer, storage, worker_rank=rank)
+        for rank in range(args.num_rollout_workers)
     ]
 
     workers = [rollout_worker.run.remote() for rollout_worker in rollout_workers]

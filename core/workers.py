@@ -19,6 +19,7 @@ class MCTSWorker:
             amp: bool,
             num_envs: int,
             use_dirichlet: bool,
+            worker_rank: int = 0,
     ):
         self.config = config
         self.model = self.config.create_model(device, amp)
@@ -26,7 +27,16 @@ class MCTSWorker:
         self.num_envs = num_envs
         self.use_dirichlet = use_dirichlet
 
-        self.envs = [config.env_creator() for _ in range(self.num_envs)]
+        # Give every env across the whole worker fleet a distinct but
+        # deterministic seed: base + worker_rank*num_envs + env_index. With
+        # config.env_seed=None (default) the envs stay unseeded.
+        base = config.env_seed
+        self.envs = [
+            config.env_creator(
+                seed=None if base is None else base + worker_rank * self.num_envs + i
+            )
+            for i in range(self.num_envs)
+        ]
         self.env_observation_space = self.envs[0].observation_space
         self.env_action_space = self.envs[0].action_space
 
@@ -102,11 +112,12 @@ class RolloutWorker(MCTSWorker):
             device: str,
             amp: bool,
             replay_buffer: ReplayBuffer,
-            storage: SharedStorage
+            storage: SharedStorage,
+            worker_rank: int = 0,
     ):
         num_envs = config.num_envs_per_worker
         use_dirichlet = config.use_dirichlet
-        super().__init__(config, device, amp, num_envs, use_dirichlet)
+        super().__init__(config, device, amp, num_envs, use_dirichlet, worker_rank=worker_rank)
 
         self.replay_buffer = replay_buffer
         self.storage = storage
@@ -156,10 +167,11 @@ class TestWorker(MCTSWorker):
             config: BaseConfig,
             device: str,
             amp: bool,
+            worker_rank: int = 0,
     ):
         num_envs = config.num_envs_per_worker
         use_dirichlet = config.test_use_dirichlet
-        super().__init__(config, device, amp, num_envs, use_dirichlet)
+        super().__init__(config, device, amp, num_envs, use_dirichlet, worker_rank=worker_rank)
 
         self.stats = None
 
