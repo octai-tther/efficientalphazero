@@ -49,8 +49,6 @@ def pretrain(args, config: BaseConfig, model, summary_writer, log_dir):
     print(f"Pre-training for {config.pretrain_steps} steps...")
     for train_step in range(config.pretrain_steps):
         print(f"Training step {train_step}...")
-        if train_step >= config.pretrain_steps:  # Check if we are done
-            break
 
         # Do optimization step
         total_losses, policy_losses, value_losses = [], [], []
