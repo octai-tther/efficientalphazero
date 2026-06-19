@@ -11,6 +11,20 @@ from core.util import DiscreteSupport
 
 
 class CartpoleWithTime(gym.Env):
+    """CartPole with a normalized timestep feature appended to the observation.
+
+    LEGACY COMPAT SHIM. This wrapper deliberately down-converts the modern
+    gymnasium API to the legacy contract that core/ still expects:
+      - reset()  -> bare obs        (not the gymnasium (obs, info))
+      - step()   -> (obs, reward, done, info)
+                    (not the 5-tuple (obs, reward, terminated, truncated, info))
+    It exists so the un-ported MCTS core can run against gymnasium during
+    modernization / env-integration sanity checks. Once core/ is ported to the
+    gymnasium standard (native terminated/truncated + (obs, info) reset), this
+    down-conversion should be removed and the env rewritten natively.
+    See BUG_HUNT.md "Tech debt / planned refactors" (T1).
+    """
+
     def __init__(self, config=None):
         self.env = gym.make("CartPole-v1")
 
@@ -51,9 +65,10 @@ class CartpoleWithTime(gym.Env):
         obs_[:obs.shape[0]] = obs
         obs_[-1] = self.time_step / 500
 
-        # Faithful to the legacy gym-0.21 behavior, where the 500-step limit
-        # also set `done` (see bug-hunt note on truncation-as-failure).
-        score = 0.0 if done else rew
+        # Penalize only genuine failure (pole fell / out of bounds), not the
+        # time-limit truncation — reaching the step limit is a success, so its
+        # reward must not be zeroed (it would otherwise bias value targets down).
+        score = 0.0 if terminated else rew
 
         self.past_actions.append(action)
         return (
