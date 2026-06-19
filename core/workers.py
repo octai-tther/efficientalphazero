@@ -135,7 +135,9 @@ class RolloutWorker(MCTSWorker):
             # Check if training finished
             update_step = ray.get(self.storage.get_counter.remote())
             if update_step >= self.config.training_steps:
-                time.sleep(30)
+                # Exit immediately: collection for every step is already done,
+                # and replay_buffer.add is fire-and-forget (queued on the buffer
+                # actor), so nothing is lost by the worker returning now.
                 break
 
             if collect_update_step == update_step:
