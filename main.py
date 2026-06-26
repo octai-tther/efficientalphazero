@@ -1,6 +1,6 @@
 import typing
 
-from argparse import ArgumentParser
+from argparse import ArgumentParser, BooleanOptionalAction
 import os
 
 import torch
@@ -12,8 +12,16 @@ from core.train import train
 from core.test import test
 from config.base import BaseConfig
 
-if __name__ == '__main__':
-    print("Go!")
+
+def build_parser():
+    """Build the CLI parser (+ one flag per int/float/str/bool field of
+    BaseConfig.__init__) and return (parser, config_args).
+
+    Bool fields use BooleanOptionalAction (--flag / --no-flag) with default None,
+    so "not passed" (None) is distinguishable from an explicit False. A plain
+    `type=bool` would make any non-empty string (e.g. "False") truthy, which is
+    why CLI bool overrides used to be silently ignored.
+    """
     parser = ArgumentParser("AlphaZero implemented efficiently using Ray.")
     parser.add_argument('--env', type=str)
     parser.add_argument('--results_dir', default='results')
@@ -29,12 +37,21 @@ if __name__ == '__main__':
     parser.add_argument('--device_trainer', default='cuda', type=str)
     parser.add_argument('--amp', action='store_true')
 
-    config_args = []  # Add config.base.BaseConfig constructor parameters to ArgumentParser
+    config_args = []  # config.base.BaseConfig constructor parameters, as CLI overrides
     for arg, type_hint in typing.get_type_hints(BaseConfig.__init__).items():
         if type_hint not in [int, float, str, bool]:
             continue
-        parser.add_argument(f'--{arg}', default=None, required=False, type=type_hint)
+        if type_hint is bool:
+            parser.add_argument(f'--{arg}', default=None, required=False, action=BooleanOptionalAction)
+        else:
+            parser.add_argument(f'--{arg}', default=None, required=False, type=type_hint)
         config_args.append(arg)
+    return parser, config_args
+
+
+if __name__ == '__main__':
+    print("Go!")
+    parser, config_args = build_parser()
     args = parser.parse_args()
 
     # CPU fallback: the defaults request 'cuda', but fall back gracefully on a
@@ -55,8 +72,7 @@ if __name__ == '__main__':
     config = Config(env_seed=args.env_seed)  # Apply set BaseConfig arguments
     for arg in config_args:
         arg_val = getattr(args, arg)
-        if getattr(args, arg) is not None:
-            # TODO: use_dirichlet (or bool arguments in general) do not seem to work properly
+        if arg_val is not None:
             setattr(config, arg, arg_val)
             print(f'Overwriting "{arg}" config entry with {arg_val}')
 
