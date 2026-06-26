@@ -102,8 +102,14 @@ class CartpoleWithTime(gym.Env):
         self.env = deepcopy(state[0])
         self.time_step = deepcopy(state[1])
         self.past_actions = deepcopy(state[2])
-        obs = np.array(list(self.env.unwrapped.state))
-        return obs
+        # Return the FULL observation (inner state + time feature), matching the
+        # 5-dim observation_space that reset()/step() emit — not the raw 4-dim
+        # CartPole state.
+        inner_obs = np.array(list(self.env.unwrapped.state))
+        obs_ = np.zeros((self.observation_space.shape[0],), dtype=np.float32)
+        obs_[:inner_obs.shape[0]] = inner_obs
+        obs_[-1] = self.time_step / 500
+        return obs_
 
     def get_state(self):
         return deepcopy(self.env), deepcopy(self.time_step), deepcopy(self.past_actions)

@@ -81,6 +81,22 @@ def test_different_env_seed_differs():
     assert not np.allclose(a, b)
 
 
+def test_set_state_returns_full_5dim_obs():
+    # B10: set_state's returned obs must match observation_space (5-dim, with
+    # the time feature), not the raw 4-dim inner CartPole state.
+    env = CartpoleWithTime()
+    env.reset(seed=0)
+    env.step(1)
+    env.step(1)  # advance time_step to 2
+    obs = env.set_state(env.get_state())
+
+    assert obs.shape == (5,)
+    assert obs.dtype == np.float32
+    inner = np.array(list(env.env.unwrapped.state), dtype=np.float32)
+    np.testing.assert_allclose(obs[:4], inner)
+    assert np.isclose(obs[-1], 2 / 500)  # time feature restored
+
+
 def test_get_set_state_round_trip_is_deterministic():
     env = CartpoleWithTime()
     env.reset(seed=0)
