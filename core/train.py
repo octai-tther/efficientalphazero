@@ -14,7 +14,7 @@ from core.storage import SharedStorage
 
 def train(args, config: BaseConfig, model, summary_writer, log_dir):
     print("Starting training...")
-    ray.init()
+    ray.init(num_cpus=int(args.num_cpus), num_gpus=int(args.num_gpus), ignore_reinit_error=True)
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, betas=(0.9, 0.999), weight_decay=config.weight_decay)
     amp_device = args.device_trainer.split(':')[0]          # 'cuda' or 'cpu'
     use_amp = args.amp and amp_device == 'cuda'             # bf16 AMP only meaningful on cuda

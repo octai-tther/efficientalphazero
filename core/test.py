@@ -10,7 +10,7 @@ from core.workers import TestWorker
 
 def test(args, config, model, log_dir):
     print("Starting testing...")
-    ray.init()
+    ray.init(num_cpus=int(args.num_cpus), num_gpus=int(args.num_gpus), ignore_reinit_error=True)
 
     test_workers = [
         TestWorker.options(
