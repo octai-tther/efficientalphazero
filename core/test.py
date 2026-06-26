@@ -21,7 +21,7 @@ def test(args, config, model, log_dir):
     num_episodes_per_worker = int(args.num_test_episodes / args.num_rollout_workers)
     workers = [test_worker.run.remote(model.get_weights(), num_episodes_per_worker) for test_worker in test_workers]
 
-    ray.wait(workers)
+    ray.get(workers)  # barrier: wait for ALL test workers (ray.wait returns after the first)
 
     test_stats_all = {}  # Accumulate test stats
     for i, test_worker in enumerate(test_workers):

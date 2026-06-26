@@ -29,7 +29,7 @@ def create_filled_demonstration_buffer(args, config):
             print("Collection done")
             break
         time.sleep(5)
-    ray.wait(demo_workers)
+    ray.get(demo_workers)  # barrier: wait for ALL demo workers (ray.wait returns after the first)
     return demonstration_buffer
 
 

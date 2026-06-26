@@ -34,11 +34,13 @@ def args_ns():
         amp=False,
         device_workers="cpu",
         device_trainer="cpu",
-        num_rollout_workers=1,
-        # num_cpus is now honored by ray.init (B5); needs to cover the concurrent
-        # actors (ReplayBuffer + SharedStorage + the rollout worker) or scheduling
-        # would deadlock. Ray oversubscribes logical CPUs, so this is machine-safe.
-        num_cpus=4,
+        # 2 workers so the smoke run exercises the all-workers barrier (B7) and
+        # per-worker seed derivation (B3) end to end.
+        num_rollout_workers=2,
+        # num_cpus is honored by ray.init (B5) and must cover the concurrent actors
+        # (ReplayBuffer + SharedStorage + 2 rollout workers). Ray oversubscribes
+        # logical CPUs, so this is machine-safe.
+        num_cpus=6,
         num_gpus=0,
         num_cpus_per_worker=1,
         num_gpus_per_worker=0,

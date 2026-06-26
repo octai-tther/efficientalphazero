@@ -85,7 +85,7 @@ def train(args, config: BaseConfig, model, summary_writer, log_dir):
         storage.reset_workers_finished.remote()
         storage.incr_counter.remote()
 
-    ray.wait(workers)
+    ray.get(workers)  # barrier: wait for ALL workers (ray.wait returns after the first)
     print("Training finished!")
     torch.save(model.state_dict(), os.path.join(log_dir, f'model_latest.pt'))
     ray.shutdown()
