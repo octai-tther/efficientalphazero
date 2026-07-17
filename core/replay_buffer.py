@@ -170,7 +170,7 @@ class TransitionBuffer:
         stats['step_reward_max'] = max(self.rewards)
         stats['step_reward_min'] = min(self.rewards)
         stats['len'] = len(self.rewards)
-        stats['entropy_mean'] = mean(entropy(self.mcts_policies))
+        stats['entropy_mean'] = mean([float(entropy(p)) for p in self.mcts_policies])
 
         for k in self.infos[0].keys():
             vals = []
